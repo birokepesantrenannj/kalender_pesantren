@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalender Kegiatan Pondok Pesantren Nurul Jadid 2026</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel untuk JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useMemo, useEffect } = React;
+
+        // --- ICONS (Lucide Replacement) ---
+        // Kita mendefinisikan icon secara inline agar tidak perlu dependency luar yang rumit
+        
+        const IconBase = ({ children, size = 24, className = "", ...props }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>{children}</svg>
+        );
+
+        const Calendar = (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></IconBase>;
+        const Search = (props) => <IconBase {...props}><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></IconBase>;
+        const Filter = (props) => <IconBase {...props}><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></IconBase>;
+        const Info = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></IconBase>;
+        const ChevronLeft = (props) => <IconBase {...props}><path d="m15 18-6-6 6-6"/></IconBase>;
+        const ChevronRight = (props) => <IconBase {...props}><path d="m9 18 6-6-6-6"/></IconBase>;
+        const Clock = (props) => <IconBase {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconBase>;
+        const CalendarDays = (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/></IconBase>;
+        const CalendarRange = (props) => <IconBase {...props}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M17 14h-6"/><path d="M13 18H7"/></IconBase>;
+
+        // --- DATA MASTER ---
+
+        const EVENT_LEGEND = {
+            'A': { title: 'Peringatan Maulid Nabi Muhammad SAW 1448 H', type: 'religious', color: 'bg-green-100 text-green-700 border-green-200' },
+            'B': { title: 'Orientasi Santri Baru 2026', type: 'academic', color: 'bg-blue-100 text-blue-700 border-blue-200' },
+            'C': { title: 'Peringatan Haul Masyayikh dan Harlah ke-77', type: 'grand', color: 'bg-amber-100 text-amber-700 border-amber-200' },
+            'D': { title: 'Kegiatan Ramadhan 1447 H', type: 'religious', color: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+            'E': { title: 'Libur Idul Fitri 1447 H', type: 'holiday', color: 'bg-rose-100 text-rose-700 border-rose-200' },
+            'F': { title: 'Peringatan Hari Besar Islam Muharram', type: 'religious', color: 'bg-purple-100 text-purple-700 border-purple-200' },
+            'G': { title: 'Istighosah Tahun Baru Masehi', type: 'religious', color: 'bg-teal-100 text-teal-700 border-teal-200' },
+            'H': { title: 'Libur Hari Kemerdekaan Republik Indonesia ke-81', type: 'holiday', color: 'bg-red-100 text-red-700 border-red-200' },
+            'I': { title: 'Hari Raya Idul Adha 1447 H', type: 'holiday', color: 'bg-rose-100 text-rose-700 border-rose-200' },
+            'J': { title: 'Libur Maulid Nabi Muhammad SAW 1448 H', type: 'holiday', color: 'bg-green-100 text-green-700 border-green-200' },
+            'K': { title: 'Libur Asyura', type: 'holiday', color: 'bg-orange-100 text-orange-700 border-orange-200' },
+            'L': { title: 'Kembali ke Pondok', type: 'academic', color: 'bg-blue-500 text-white border-blue-600' },
+            'M': { title: 'Hari Rekreatif Pra dan Pasca HARLAH', type: 'leisure', color: 'bg-yellow-100 text-yellow-700 border-yellow-200' },
+            'N': { title: 'Libur Hari Arafah', type: 'holiday', color: 'bg-rose-50 text-rose-600 border-rose-200' },
+            'O': { title: 'Istighosah Tahun Baru Islam 1448 H', type: 'religious', color: 'bg-teal-50 text-teal-600 border-teal-200' },
+            'W': { title: 'Hari Santri Nasional', type: 'special', color: 'bg-emerald-600 text-white border-emerald-700' },
+            'X': { title: 'Laporan Program dan Penetapan AKUP', type: 'academic', color: 'bg-indigo-100 text-indigo-700 border-indigo-200' },
+            'Y': { title: 'Penetapan Program dan Anggaran Tahunan', type: 'academic', color: 'bg-indigo-50 text-indigo-600 border-indigo-200' },
+            'PD': { title: 'Libur atau Pengembangan Diri', type: 'break', color: 'bg-slate-200 text-slate-600 border-slate-300' },
+            'KBM': { title: 'Hari Efektif KBM', type: 'academic', color: 'bg-white text-slate-400 border-slate-100' }
+        };
+
+        // Helper untuk generate range tanggal
+        const generateRange = (start, end, code) => {
+            const obj = {};
+            for (let i = start; i <= end; i++) obj[i] = code;
+            return obj;
+        };
+
+        // Data Kalender 2026
+        const RAW_CALENDAR_DATA = {
+            0: { 1: 'G', 17: 'M', 18: 'C', 19: 'M' }, // Januari
+            1: { ...generateRange(16, 28, 'D') }, // Februari: Ramadhan 16-28
+            2: { 
+                ...generateRange(1, 5, 'D'), 
+                ...generateRange(6, 29, 'E'),
+                30: 'L', // Putra Kembali
+                31: 'L'  // Putri Kembali
+            }, // Maret
+            4: { 26: 'N', 27: 'I' }, // Mei: 26 Arafah, 27 Idul Adha
+            5: { 16: 'O', 18: 'F', 25: 'K' }, // Juni: 16 Istighasah (O), 18 PHBI (F), 25 Asyura (K)
+            6: { ...generateRange(13, 15, 'B') }, // Juli: 13-15 Orientasi Santri Baru
+            7: { 
+                17: 'H', 
+                ...generateRange(21, 30, 'J'),
+                31: 'L' // Putra Kembali
+            }, // Agustus
+            8: {
+                1: 'L', // Putri Kembali (September)
+                15: 'A' // Maulid Nabi
+            },
+            9: { 22: 'W', 24: 'X' }, // Oktober: 22 Hari Santri, 24 Laporan AKUP
+            11: { 12: 'Y' } // Desember: 12 Penetapan Program
+        };
+
+        const MONTHS = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        const getDaysInMonth = (month, year) => new Date(year, month + 1, 0).getDate();
+        const getFirstDayOfMonth = (month, year) => new Date(year, month, 1).getDay();
+
+        // --- HELPER FUNCTIONS ---
+
+        // 1. Resolve Code (Visual & Basic Data)
+        const resolveDayCode = (monthIndex, date, year) => {
+            const currentDate = new Date(year, monthIndex, date);
+            const isFriday = currentDate.getDay() === 5;
+            
+            let code = RAW_CALENDAR_DATA[monthIndex]?.[date];
+            
+            // Default Logic: Jika kosong & Jumat -> PD, jika kosong -> KBM
+            if (!code) {
+                if (isFriday) code = 'PD';
+                else code = date + 100; // Mock KBM
+            }
+            
+            return code;
+        };
+
+        // Helper Baru: Get Event Title Spesifik (Putra/Putri)
+        const getEventTitle = (code, date, monthIndex) => {
+            const baseTitle = EVENT_LEGEND[code]?.title || code;
+
+            if (code === 'L') {
+                // Maret
+                if (monthIndex === 2) {
+                    if (date === 30) return "Putra Kembali ke Pondok";
+                    if (date === 31) return "Putri Kembali ke Pondok";
+                }
+                // Agustus
+                if (monthIndex === 7 && date === 31) return "Putra Kembali ke Pondok";
+                // September
+                if (monthIndex === 8 && date === 1) return "Putri Kembali ke Pondok";
+            }
+
+            return baseTitle;
+        };
+
+        // 2. Check if Day is Effective (Logic Perhitungan Hari Efektif)
+        const isEffectiveDay = (code, date, monthIndex, year) => {
+            const currentDate = new Date(year, monthIndex, date);
+            const isFriday = currentDate.getDay() === 5;
+
+            // Numeric (KBM) is always effective
+            if (!isNaN(code)) return true;
+            
+            // PD is never effective
+            if (code === 'PD') return false;
+
+            // Rule Spesifik Kode D (Ramadhan): Efektif KECUALI hari Jumat
+            if (code === 'D') return !isFriday;
+
+            // Rule: Always Effective Codes (F, L, O, A, X, Y, B)
+            const alwaysEffectiveCodes = ['L', 'O', 'F', 'A', 'X', 'Y', 'B']; 
+            if (alwaysEffectiveCodes.includes(code)) return true;
+
+            // Rule: First 2 Days Only Effective (E, J)
+            if (['E', 'J'].includes(code)) {
+                // Cek Hari Kemarin (H-1)
+                let d1 = date - 1; let m1 = monthIndex; let y1 = year;
+                if (d1 === 0) { m1--; if (m1 < 0) return true; d1 = getDaysInMonth(m1, y1); }
+                const code1 = resolveDayCode(m1, d1, y1);
+                
+                // Cek Hari H-2
+                let d2 = d1 - 1; let m2 = m1; let y2 = y1;
+                if (d2 === 0) { m2--; if (m2 < 0) return false; d2 = getDaysInMonth(m2, y2); }
+                const code2 = resolveDayCode(m2, d2, y2);
+
+                const isDay1 = (code1 !== code);
+                const isDay2 = (code1 === code && code2 !== code);
+
+                // Jika Hari ke-1 atau ke-2 DAN BUKAN JUMAT -> Efektif
+                if ((isDay1 || isDay2) && !isFriday) {
+                    return true;
+                }
+                
+                return false;
+            }
+
+            // Sisanya (G, H, I, K, M, N, W, dll) default Tidak Efektif
+            return false;
+        };
+
+        // Helper Component untuk Grid Bulan
+        const MonthGrid = ({ monthIndex, year, filter }) => {
+            const daysInMonth = getDaysInMonth(monthIndex, year);
+            const firstDay = getFirstDayOfMonth(monthIndex, year);
+            
+            const days = [];
+            for (let i = 0; i < firstDay; i++) {
+                days.push({ type: 'empty', key: `empty-${monthIndex}-${i}` });
+            }
+            
+            for (let d = 1; d <= daysInMonth; d++) {
+                const code = resolveDayCode(monthIndex, d, year);
+                
+                days.push({
+                    type: 'day',
+                    date: d,
+                    code: isNaN(code) ? code : 'KBM',
+                    originalCode: code,
+                    key: `day-${monthIndex}-${d}`
+                });
+            }
+
+            const isFilteredOut = (dayCode) => {
+                if (filter === 'ALL') return false;
+                if (filter === 'PD' || filter === 'D') return false; 
+                return dayCode !== filter;
+            };
+
+            return (
+                <div className="mb-6">
+                <h3 className="font-bold text-lg text-slate-800 mb-3 flex items-center gap-2">
+                    <span className="w-1.5 h-6 bg-emerald-500 rounded-full inline-block"></span>
+                    {MONTHS[monthIndex]}
+                </h3>
+                
+                <div className="grid grid-cols-7 gap-1 mb-2">
+                    {['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map((d, i) => (
+                        <div key={d} className={`text-center text-[10px] md:text-xs font-bold py-1 ${i === 5 ? 'text-red-500' : 'text-slate-400'}`}>{d}</div>
+                    ))}
+                </div>
+
+                <div className="grid grid-cols-7 gap-1 md:gap-2">
+                    {days.map((day) => {
+                    if (day.type === 'empty') return <div key={day.key} className="h-10 md:h-20" />;
+                    
+                    const isEvent = day.code !== 'KBM';
+                    const eventData = isEvent ? EVENT_LEGEND[day.code] : EVENT_LEGEND['KBM'];
+                    const isDimmed = isEvent && isFilteredOut(day.code);
+                    const isHighlighted = filter !== 'ALL' && day.code === filter;
+                    
+                    const displayTitle = getEventTitle(day.code, day.date, monthIndex);
+
+                    return (
+                        <div 
+                        key={day.key}
+                        className={`
+                            relative group h-10 md:h-20 rounded-lg border flex flex-col items-start justify-between p-1 md:p-2 transition-all duration-200
+                            ${isHighlighted ? 'ring-2 ring-emerald-500 ring-offset-1 z-10 scale-105 shadow-md' : ''}
+                            ${isEvent ? `${eventData.color.split(' ')[0]} ${eventData.color.split(' ')[2]}` : 'bg-white border-slate-100'}
+                            ${isDimmed ? 'opacity-20 grayscale' : 'opacity-100'}
+                        `}
+                        >
+                        <span className={`text-xs md:text-sm font-bold ${isEvent ? 'text-slate-700' : 'text-slate-400'}`}>{day.date}</span>
+                        
+                        {isEvent ? (
+                            <div className="w-full">
+                            <div className="hidden md:block text-[9px] font-bold leading-tight truncate text-slate-700 opacity-90 mt-1">
+                                {day.code}
+                            </div>
+                            <div className="md:hidden flex justify-center mt-0.5">
+                                <div className={`w-1 h-1 rounded-full ${day.code === 'PD' ? 'bg-slate-400' : 'bg-emerald-500'}`}></div>
+                            </div>
+                            </div>
+                        ) : (
+                            <span className="self-end text-[8px] md:text-[10px] text-slate-300 font-mono hidden md:inline">
+                            {day.originalCode}
+                            </span>
+                        )}
+
+                        {isEvent && (
+                            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-max max-w-[150px] bg-slate-800 text-white text-[10px] p-2 rounded opacity-0 group-hover:opacity-100 transition-opacity z-50 pointer-events-none hidden md:block shadow-lg z-20">
+                            {displayTitle}
+                            </div>
+                        )}
+                        </div>
+                    );
+                    })}
+                </div>
+                </div>
+            );
+        };
+
+        function App() {
+            const [selectedMonth, setSelectedMonth] = useState(0); 
+            const [selectedEventFilter, setSelectedEventFilter] = useState('ALL');
+            const [viewScope, setViewScope] = useState('MONTH'); 
+
+            // --- LOGIC ---
+            
+            const visibleMonthIndices = useMemo(() => {
+                if (viewScope === 'SEM1') return [0, 1, 2, 3, 4, 5];
+                if (viewScope === 'SEM2') return [6, 7, 8, 9, 10, 11];
+                if (viewScope === 'ALL') return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+                return [selectedMonth]; 
+            }, [viewScope, selectedMonth]);
+
+            const filteredMonths = useMemo(() => {
+                if (selectedEventFilter === 'ALL') return MONTHS.map((m, i) => ({ name: m, index: i }));
+                if (selectedEventFilter === 'PD' || selectedEventFilter === 'D') return MONTHS.map((m, i) => ({ name: m, index: i }));
+
+                const foundMonths = [];
+                Object.keys(RAW_CALENDAR_DATA).forEach(monthIdx => {
+                const days = RAW_CALENDAR_DATA[monthIdx];
+                const hasEvent = Object.values(days).includes(selectedEventFilter);
+                if (hasEvent) foundMonths.push({ name: MONTHS[monthIdx], index: parseInt(monthIdx) });
+                });
+                
+                return foundMonths;
+            }, [selectedEventFilter]);
+
+            useEffect(() => {
+                if (selectedEventFilter !== 'ALL' && filteredMonths.length > 0 && viewScope === 'MONTH') {
+                const isCurrentMonthInList = filteredMonths.find(m => m.index === selectedMonth);
+                if (!isCurrentMonthInList) setSelectedMonth(filteredMonths[0].index);
+                }
+            }, [selectedEventFilter, filteredMonths, viewScope]);
+
+            // Generate Aggregate Agenda List for Sidebar
+            const aggregateAgenda = useMemo(() => {
+                let agenda = [];
+                let totalKBM = 0;
+                let totalLibur = 0; // Counter for Holidays
+                
+                visibleMonthIndices.forEach(mIndex => {
+                const daysInMonth = getDaysInMonth(mIndex, 2026);
+                
+                for (let d = 1; d <= daysInMonth; d++) {
+                    const code = resolveDayCode(mIndex, d, 2026);
+                    const currentDate = new Date(2026, mIndex, d);
+                    const isFriday = currentDate.getDay() === 5;
+                    
+                    const isKBM = !isNaN(code);
+                    const isPD = code === 'PD';
+                    const isEffective = isEffectiveDay(code, d, mIndex, 2026);
+
+                    // Count Effective Days
+                    if (isEffective) {
+                    totalKBM++;
+                    } else {
+                    totalLibur++; // If not effective, it's a holiday/libur/PD
+                    }
+
+                    // Add to Agenda List (Exclude KBM and PD)
+                    if (!isKBM && !isPD) {
+                    if (selectedEventFilter !== 'ALL' && code !== selectedEventFilter) continue;
+
+                    // Determine label for status tag
+                    let statusLabel = "";
+                    let statusColor = "";
+                    
+                    if (isEffective) {
+                        statusLabel = "Efektif";
+                        statusColor = "bg-emerald-100 text-emerald-700 border-emerald-200";
+                    } else if (isFriday && (code === 'D' || code === 'E' || code === 'J')) {
+                        statusLabel = "Libur Jumat";
+                        statusColor = "bg-slate-100 text-slate-500 border-slate-200";
+                    } else if (['E', 'J'].includes(code)) {
+                        statusLabel = "Libur";
+                        statusColor = "bg-rose-50 text-rose-500 border-rose-100";
+                    } else if (!isEffective) {
+                        statusLabel = "Libur";
+                        statusColor = "bg-rose-50 text-rose-500 border-rose-100";
+                    }
+                    
+                    const specificTitle = getEventTitle(code, d, mIndex);
+
+                    agenda.push({
+                        date: d,
+                        monthIndex: mIndex,
+                        code: code,
+                        titleOverride: specificTitle,
+                        detail: EVENT_LEGEND[code],
+                        statusLabel,
+                        statusColor,
+                        key: `agenda-${mIndex}-${d}`
+                    });
+                    }
+                }
+                });
+
+                return { events: agenda, totalKBM, totalLibur };
+            }, [visibleMonthIndices, selectedEventFilter]);
+
+            const currentEventDetail = EVENT_LEGEND[selectedEventFilter];
+
+            return (
+                <div className="min-h-screen bg-slate-50 font-sans text-slate-800 pb-20">
+                
+                {/* HEADER HERO */}
+                <div className="bg-emerald-900 text-white pt-8 pb-20 px-6 rounded-b-[2.5rem] shadow-xl relative overflow-hidden transition-all duration-500">
+                    <div className="absolute top-0 right-0 opacity-10 transform translate-x-10 -translate-y-10">
+                    <Calendar size={250} />
+                    </div>
+                    
+                    <div className="max-w-6xl mx-auto relative z-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
+                    <div>
+                        <div className="flex items-center gap-3 mb-2 opacity-80">
+                        <span className="bg-white/20 px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase backdrop-blur-sm">
+                            Tahun Taqwim 2026 M
+                        </span>
+                        </div>
+                        <h1 className="text-3xl md:text-4xl font-bold mb-2 leading-tight">
+                        Kalender Kegiatan <br/>
+                        <span className="text-emerald-300">Pondok Pesantren</span> <span className="text-yellow-400">Nurul Jadid</span>
+                        </h1>
+                    </div>
+
+                    {/* VIEW SCOPE TABS */}
+                    <div className="bg-emerald-800/50 p-1 rounded-xl flex overflow-x-auto max-w-full backdrop-blur-sm border border-emerald-700/50">
+                        {[
+                        { id: 'MONTH', label: 'Bulanan', icon: CalendarDays },
+                        { id: 'SEM1', label: 'Semester I', icon: CalendarRange },
+                        { id: 'SEM2', label: 'Semester II', icon: CalendarRange },
+                        { id: 'ALL', label: 'Setahun', icon: Calendar }
+                        ].map((tab) => {
+                             const Icon = tab.icon;
+                             return (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setViewScope(tab.id)}
+                                    className={`
+                                    flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap
+                                    ${viewScope === tab.id 
+                                        ? 'bg-white text-emerald-900 shadow-md' 
+                                        : 'text-emerald-100 hover:bg-emerald-700/50'}
+                                    `}
+                                >
+                                    <Icon size={16} />
+                                    {tab.label}
+                                </button>
+                             );
+                        })}
+                    </div>
+                    </div>
+                </div>
+
+                {/* MAIN CONTENT CONTAINER */}
+                <div className="max-w-7xl mx-auto px-4 -mt-12 relative z-20">
+                    
+                    {/* FILTER & CONTROLS */}
+                    <div className="bg-white rounded-2xl shadow-lg p-4 md:p-5 mb-8 border border-slate-100">
+                    <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
+                        
+                        <div className="w-full md:w-1/3">
+                        <label className="text-xs font-bold text-slate-400 uppercase tracking-wide mb-1.5 block flex items-center gap-1">
+                            <Search size={12} /> Filter Kegiatan
+                        </label>
+                        <div className="relative">
+                            <select 
+                            className="w-full appearance-none bg-slate-50 border border-slate-200 text-slate-700 py-2.5 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all font-medium text-sm"
+                            value={selectedEventFilter}
+                            onChange={(e) => setSelectedEventFilter(e.target.value)}
+                            >
+                            <option value="ALL">Tampilkan Semua Kegiatan</option>
+                            {Object.entries(EVENT_LEGEND)
+                                .filter(([code]) => code !== 'KBM')
+                                .sort((a, b) => a[0].localeCompare(b[0]))
+                                .map(([code, data]) => (
+                                <option key={code} value={code}>
+                                    {code} - {data.title}
+                                </option>
+                                ))
+                            }
+                            </select>
+                            <div className="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none text-slate-400">
+                            <Filter size={14} />
+                            </div>
+                        </div>
+                        </div>
+
+                        {/* MONTH NAVIGATOR (Only visible if viewScope is MONTH) */}
+                        {viewScope === 'MONTH' && (
+                        <div className="flex items-center gap-4 w-full md:w-auto bg-slate-50 p-1.5 rounded-xl border border-slate-100">
+                            <button 
+                                onClick={() => setSelectedMonth(prev => Math.max(0, prev - 1))}
+                                disabled={selectedMonth === 0}
+                                className="p-2 hover:bg-white hover:shadow-sm rounded-lg disabled:opacity-30 text-slate-600 transition-all"
+                            >
+                                <ChevronLeft size={20} />
+                            </button>
+                            <span className="font-bold text-slate-800 w-32 text-center select-none">{MONTHS[selectedMonth]}</span>
+                            <button 
+                                onClick={() => setSelectedMonth(prev => Math.min(11, prev + 1))}
+                                disabled={selectedMonth === 11}
+                                className="p-2 hover:bg-white hover:shadow-sm rounded-lg disabled:opacity-30 text-slate-600 transition-all"
+                            >
+                                <ChevronRight size={20} />
+                            </button>
+                        </div>
+                        )}
+                        
+                        {/* Context Info for Other Views */}
+                        {viewScope !== 'MONTH' && (
+                        <div className="text-sm font-medium text-slate-500 bg-slate-50 px-4 py-2 rounded-lg border border-slate-100">
+                            Menampilkan: <span className="text-emerald-700 font-bold">{
+                                viewScope === 'SEM1' ? 'Januari - Juni' : 
+                                viewScope === 'SEM2' ? 'Juli - Desember' : 'Semua Bulan'
+                            }</span>
+                        </div>
+                        )}
+                    </div>
+                    </div>
+
+                    {selectedEventFilter !== 'ALL' && currentEventDetail && (
+                    <div className={`mb-6 p-4 rounded-xl border-l-4 flex items-start gap-3 shadow-sm ${currentEventDetail.color.replace('bg-', 'bg-opacity-20 ')} border-${currentEventDetail.color.split('-')[1]}-500 bg-white`}>
+                        <Info className={`mt-0.5 shrink-0 text-${currentEventDetail.color.split('-')[1]}-600`} size={18} />
+                        <div>
+                        <p className="text-sm font-semibold text-slate-700">Sedang Memfilter:</p>
+                        <p className="font-bold text-lg text-slate-800">{currentEventDetail.title} ({selectedEventFilter})</p>
+                        </div>
+                    </div>
+                    )}
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8 items-start">
+                    
+                    {/* LEFT: CALENDAR GRIDS (Scrollable container if multi-month) */}
+                    <div className="lg:col-span-2 space-y-8">
+                        <div className={`grid gap-6 ${viewScope === 'ALL' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                        {visibleMonthIndices.map((mIndex) => (
+                            <div key={mIndex} className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 hover:shadow-md transition-shadow">
+                            <MonthGrid 
+                                monthIndex={mIndex} 
+                                year={2026} 
+                                filter={selectedEventFilter}
+                            />
+                            </div>
+                        ))}
+                        </div>
+                    </div>
+
+                    {/* RIGHT: DYNAMIC AGENDA SIDEBAR */}
+                    <div className="lg:col-span-1 lg:sticky lg:top-6">
+                        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-5 flex flex-col max-h-[calc(100vh-2rem)]">
+                        <div className="pb-3 border-b border-slate-100 mb-4">
+                            <h4 className="font-bold text-slate-800 flex items-center gap-2">
+                                <Clock size={18} className="text-emerald-600" />
+                                Agenda {viewScope === 'MONTH' ? MONTHS[selectedMonth] : (viewScope === 'ALL' ? 'Tahun 2026' : (viewScope === 'SEM1' ? 'Semester I' : 'Semester II'))}
+                            </h4>
+                            {viewScope !== 'MONTH' && (
+                            <p className="text-xs text-slate-400 mt-1">Menggabungkan agenda dari beberapa bulan</p>
+                            )}
+                        </div>
+
+                        {/* Stats Header (New Position) */}
+                        <div className="grid grid-cols-3 gap-2 mb-4">
+                            <div className="bg-slate-50 p-2 rounded-lg text-center">
+                                <span className="block text-lg font-bold text-emerald-600">
+                                {aggregateAgenda.totalKBM}
+                                </span>
+                                <span className="text-[9px] md:text-[10px] text-slate-500 uppercase">Hari Efektif</span>
+                            </div>
+                            <div className="bg-slate-50 p-2 rounded-lg text-center">
+                                <span className="block text-lg font-bold text-rose-500">{aggregateAgenda.totalLibur}</span>
+                                <span className="text-[9px] md:text-[10px] text-slate-500 uppercase">Jumlah Libur</span>
+                            </div>
+                            <div className="bg-slate-50 p-2 rounded-lg text-center">
+                                <span className="block text-lg font-bold text-amber-600">{aggregateAgenda.events.length}</span>
+                                <span className="text-[9px] md:text-[10px] text-slate-500 uppercase">Agenda</span>
+                            </div>
+                        </div>
+                        
+                        <div className="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar min-h-[300px]">
+                            {aggregateAgenda.events.length > 0 ? (
+                                aggregateAgenda.events.map((item) => (
+                                <div key={item.key} className="flex gap-3 group">
+                                    <div className="w-12 h-12 shrink-0 bg-slate-50 rounded-lg flex flex-col items-center justify-center border border-slate-100 group-hover:border-emerald-200 group-hover:bg-emerald-50 transition-colors">
+                                    <span className="text-sm font-bold text-slate-700 group-hover:text-emerald-700">{item.date}</span>
+                                    <span className="text-[9px] text-slate-400 uppercase group-hover:text-emerald-500 font-bold">{MONTHS[item.monthIndex].substring(0,3)}</span>
+                                    </div>
+                                    <div className="flex-1 py-0.5">
+                                    <div className="flex justify-between items-start mb-0.5">
+                                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${item.detail.color} mb-1 inline-block`}>
+                                        Kode: {item.code}
+                                        </span>
+                                        {/* Indikator Status di Agenda */}
+                                        {item.statusLabel && (
+                                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-bold ml-auto ${item.statusColor}`}>
+                                            {item.statusLabel}
+                                        </span>
+                                        )}
+                                    </div>
+                                    <p className="text-sm font-medium text-slate-700 leading-snug group-hover:text-emerald-800 transition-colors">
+                                        {/* USE TITLE OVERRIDE IF AVAILABLE */}
+                                        {item.titleOverride || item.detail.title}
+                                    </p>
+                                    </div>
+                                </div>
+                                ))
+                            ) : (
+                                <div className="text-center py-10 text-slate-400">
+                                <p className="text-sm">Tidak ada agenda khusus.</p>
+                                <p className="text-xs mt-1">Hanya Hari Efektif KBM & Kegiatan Rutin.</p>
+                                </div>
+                            )}
+                        </div>
+                        </div>
+                    </div>
+
+                    </div>
+
+                    {/* BOTTOM: LEGEND (FULL WIDTH) */}
+                    <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                    <h4 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <Info size={18} className="text-emerald-600" />
+                        Keterangan Kode Kegiatan
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3">
+                        {Object.entries(EVENT_LEGEND).map(([code, data]) => {
+                        if (code === 'KBM') return null;
+                        return (
+                            <div key={code} className="flex gap-3 items-start p-2 hover:bg-slate-50 rounded-lg transition-colors border border-transparent hover:border-slate-100">
+                            <span className={`text-xs font-bold w-8 shrink-0 text-center py-1 rounded ${data.color}`}>
+                                {code}
+                            </span>
+                            <p className="text-sm text-slate-600 leading-tight pt-0.5">{data.title}</p>
+                            </div>
+                        );
+                        })}
+                    </div>
+                    </div>
+
+                    {/* FOOTER */}
+                    <div className="mt-12 text-center border-t border-slate-200 py-6">
+                        <p className="text-slate-400 text-sm font-bold">Kalender Kegiatan Pondok Pesantren Nurul Jadid &copy; 2026</p>
+                        <p className="text-xs text-slate-400 mt-1">Dibuat oleh Biro Kepesantrenan</p>
+                    </div>
+
+                </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
